@@ -8,6 +8,15 @@ import { AuthUser, LoginDto, LoginResponse, RegisterDto, RegisterResponse } from
 const TOKEN_KEY = 'mp_token';
 const USER_KEY = 'mp_user';
 
+export function isTokenExpired(token: string): boolean {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(atob(payload)) as { exp?: number };
+    return typeof exp !== 'number' || exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -16,7 +25,7 @@ export class AuthService {
   private apiUrl = `${environment.apiUrl}/auth`;
 
 
-  private readonly _token = signal<string | null>(localStorage.getItem(TOKEN_KEY));
+  private readonly _token = signal<string | null>(this.readStoredToken());
   private readonly _user = signal<AuthUser | null>(this.readStoredUser());
 
   readonly token = this._token.asReadonly();
@@ -37,11 +46,28 @@ export class AuthService {
   }
 
   logout(): void {
+    this.clearSession();
+    this.router.navigate(['/login']);
+  }
+
+  clearIfExpired(): void {
+    const token = this._token();
+    if (token && isTokenExpired(token)) this.clearSession();
+  }
+
+  private clearSession(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     this._token.set(null);
     this._user.set(null);
-    this.router.navigate(['/login']);
+  }
+
+  private readStoredToken(): string | null {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token && !isTokenExpired(token)) return token;
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    return null;
   }
 
   private saveSession(token: string, user: AuthUser): void {

@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
+  auth.clearIfExpired();
   return auth.isLoggedIn()
     ? true
     : router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
@@ -15,5 +16,6 @@ export const authGuard: CanActivateFn = (_route, state) => {
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
+  auth.clearIfExpired();
   return auth.isLoggedIn() ? router.createUrlTree(['/projects']) : true;
 };
